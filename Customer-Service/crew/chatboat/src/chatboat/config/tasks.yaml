@@ -1,0 +1,50 @@
+collect_user_query:
+  description: >
+    Collect user's query and pass it for analysis.
+  expected_output: >
+    The raw query text from the user.
+  agent: chat_assistant
+  next: analyse_issue
+  output_file: output/assistant_chat.json
+
+analyse_issue:
+  description: >
+    Determine if the query is a new ticket request or an existing ticket status check.
+    Check if all required details are present for that type.
+  expected_output: >
+    request_type: "String: 'new' or 'existing'"
+    policyNumber: "String: Policy number if present, otherwise null"
+    ticketNumber: "String: Ticket number if present, otherwise null"
+    description: "String: Problem description if present, otherwise null"
+    missing_info: "List: Missing fields that must be provided before proceeding."
+  agent: issue_analyser
+  next: decide_and_reply
+  context:
+    - collect_user_query
+  output_file: output/analysis_report.json
+
+decide_and_reply:
+  description: >
+    Make a decision based on the analysis output.
+  expected_output: >
+    action: "String: 'request_info', 'create_ticket', or 'provide_update'."
+    message: "String: Message to send to the user."
+  agent: manager
+  next:
+    request_info: chat_assistant
+    create_ticket: create_task
+    provide_update: chat_assistant
+  context:
+    - analyse_issue
+  output_file: output/decide_and_reply.json
+
+create_task:
+  description: >
+    Create a ticket in tasks.json and return confirmation to the Chat Assistant.
+  expected_output: >
+    Confirmation message to the user with ticket number.
+  agent: task_desk
+  next: chat_assistant
+  context:
+    - decide_and_reply
+  output_file: output/create_task.json
